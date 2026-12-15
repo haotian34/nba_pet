@@ -70,9 +70,9 @@ class NBADesktopPet:
 
         # 按系统 DPI 等比缩放画布坐标，兼容 100%/125%/150%/200% 缩放
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
-        self.w = self._s(292)
-        self.h = self._s(132)
-        self.logo_size = self._s(34)
+        self.w = self._s(236)
+        self.h = self._s(104)
+        self.logo_size = self._s(26)
 
         self.config = self._load_config()
         self.always_on_top = bool(self.config.get("topmost", True))
@@ -158,63 +158,63 @@ class NBADesktopPet:
         self.canvas = c
 
         # 1) 真圆角纯黑卡片背景 + 极细暗色描边
-        card_pts = _rounded_rect_points(1, 1, self.w - 2, self.h - 2, self._s(18), steps=12)
+        card_pts = _rounded_rect_points(1, 1, self.w - 2, self.h - 2, self._s(14), steps=12)
         c.create_polygon(card_pts, fill=BG_CARD, outline=BORDER_CARD, width=1, tags="drag")
 
         # 2) 顶部极细标题与切场次栏
-        top_y = self._s(16)
+        top_y = self._s(13)
         self.live_dot_id = c.create_oval(
+            self._s(11),
+            self._s(10),
+            self._s(16),
             self._s(15),
-            self._s(13),
-            self._s(21),
-            self._s(19),
             fill=BG_CARD,
             outline="",
             tags="drag",
         )
 
         self.prev_id = c.create_text(
-            self._s(42),
+            self._s(34),
             top_y,
             text="‹",
             fill=TEXT_MUTED,
-            font=(FONT_CN, 11, "bold"),
+            font=(FONT_CN, 10, "bold"),
             tags="btn_prev",
         )
         self.title_id = c.create_text(
-            self._s(146),
+            self._s(118),
             top_y,
             text="NBA 常规赛",
             fill=TEXT_SUB,
-            font=(FONT_CN, 8),
+            font=(FONT_CN, 7),
             tags="btn_games",
         )
         self.next_id = c.create_text(
-            self._s(250),
+            self._s(202),
             top_y,
             text="›",
             fill=TEXT_MUTED,
-            font=(FONT_CN, 11, "bold"),
+            font=(FONT_CN, 10, "bold"),
             tags="btn_next",
         )
         self.close_id = c.create_text(
-            self._s(273),
+            self._s(222),
             top_y,
             text="×",
             fill=TEXT_MUTED,
-            font=(FONT_CN, 10),
+            font=(FONT_CN, 9),
             tags="btn_close",
         )
 
         # 3) 中间主比分区域（左队徽+队名 | 大比分 | 两行节次时间 | 大比分 | 右队徽+队名）
-        away_x = self._s(42)
-        home_x = self._s(250)
-        logo_y = self._s(52)
-        name_y = self._s(82)
-        score_y = self._s(58)
+        away_x = self._s(34)
+        home_x = self._s(202)
+        logo_y = self._s(40)
+        name_y = self._s(63)
+        score_y = self._s(46)
 
         # 队徽占位圆（Logo 加载完成前显示）
-        r_ph = self._s(15)
+        r_ph = self._s(12)
         self.away_ph_id = c.create_oval(
             away_x - r_ph,
             logo_y - r_ph,
@@ -244,7 +244,7 @@ class NBADesktopPet:
             name_y,
             text="---",
             fill=TEXT_PRIMARY,
-            font=(FONT_CN, 9, "bold"),
+            font=(FONT_CN, 8, "bold"),
             tags="drag",
         )
         self.home_name_id = c.create_text(
@@ -252,84 +252,84 @@ class NBADesktopPet:
             name_y,
             text="---",
             fill=TEXT_PRIMARY,
-            font=(FONT_CN, 9, "bold"),
+            font=(FONT_CN, 8, "bold"),
             tags="drag",
         )
 
         self.away_score_id = c.create_text(
-            self._s(98),
+            self._s(79),
             score_y,
             text="-",
             fill=TEXT_WHITE,
-            font=(FONT_NUM, 20, "bold"),
+            font=(FONT_NUM, 16, "bold"),
             tags="drag",
         )
         self.home_score_id = c.create_text(
-            self._s(194),
+            self._s(157),
             score_y,
             text="-",
             fill=TEXT_WHITE,
-            font=(FONT_NUM, 20, "bold"),
+            font=(FONT_NUM, 16, "bold"),
             tags="drag",
         )
 
         self.clock_l1_id = c.create_text(
-            self._s(146),
-            self._s(50),
+            self._s(118),
+            self._s(39),
             text="加载中",
             fill=TEXT_PRIMARY,
-            font=(FONT_CN, 9),
+            font=(FONT_CN, 8),
             tags="drag",
         )
         self.clock_l2_id = c.create_text(
-            self._s(146),
-            self._s(66),
+            self._s(118),
+            self._s(53),
             text="",
             fill=TEXT_SUB,
-            font=(FONT_NUM, 9),
+            font=(FONT_NUM, 8),
             tags="drag",
         )
 
         # 4) 底部分割线 + 对称球员得分下拉条（左：巴恩斯 26分 ▾  |  右：▾ 21分 米勒）
         c.create_line(
-            self._s(16),
-            self._s(98),
-            self.w - self._s(16),
-            self._s(98),
+            self._s(12),
+            self._s(77),
+            self.w - self._s(12),
+            self._s(77),
             fill=DIVIDER_COLOR,
             width=1,
             tags="drag",
         )
 
         away_pill_pts = _rounded_rect_points(
-            self._s(12), self._s(102), self._s(140), self._s(125), self._s(8), steps=6
+            self._s(8), self._s(80), self._s(114), self._s(99), self._s(7), steps=6
         )
         self.away_pill_bg = c.create_polygon(
             away_pill_pts, fill=BG_CARD, outline="", tags="btn_away_player"
         )
         self.away_player_id = c.create_text(
-            self._s(20),
-            self._s(114),
+            self._s(14),
+            self._s(90),
             text="-- ▾",
             anchor="w",
             fill=TEXT_PRIMARY,
-            font=(FONT_CN, 9),
+            font=(FONT_CN, 8),
             tags="btn_away_player",
         )
 
         home_pill_pts = _rounded_rect_points(
-            self._s(152), self._s(102), self._s(280), self._s(125), self._s(8), steps=6
+            self._s(122), self._s(80), self._s(228), self._s(99), self._s(7), steps=6
         )
         self.home_pill_bg = c.create_polygon(
             home_pill_pts, fill=BG_CARD, outline="", tags="btn_home_player"
         )
         self.home_player_id = c.create_text(
-            self._s(272),
-            self._s(114),
+            self._s(222),
+            self._s(90),
             text="▾ --",
             anchor="e",
             fill=TEXT_PRIMARY,
-            font=(FONT_CN, 9),
+            font=(FONT_CN, 8),
             tags="btn_home_player",
         )
 
@@ -569,11 +569,11 @@ class NBADesktopPet:
         # 中间两行节次与时间（无第二行时垂直居中）
         c = self.canvas
         if game.status_line2:
-            c.coords(self.clock_l1_id, self._s(146), self._s(50))
+            c.coords(self.clock_l1_id, self._s(118), self._s(39))
             self._set_text(self.clock_l1_id, game.status_line1, TEXT_PRIMARY)
             self._set_text(self.clock_l2_id, game.status_line2, TEXT_SUB)
         else:
-            c.coords(self.clock_l1_id, self._s(146), self._s(58))
+            c.coords(self.clock_l1_id, self._s(118), self._s(46))
             self._set_text(self.clock_l1_id, game.status_line1, TEXT_SUB)
             self._set_text(self.clock_l2_id, "")
 
@@ -637,8 +637,8 @@ class NBADesktopPet:
             return
 
         name = player.name
-        if len(name) > 6:
-            name = name[:5] + "…"
+        if len(name) > 5:
+            name = name[:4] + "…"
         if side == "away":
             self._set_text(item_id, f"{name} {player.points}分 ▾", TEXT_PRIMARY)
         else:
@@ -731,8 +731,8 @@ class NBADesktopPet:
                 ),
             )
 
-        x = self.root.winfo_rootx() + (self._s(12) if side == "away" else self._s(152))
-        y = self.root.winfo_rooty() + self.h - self._s(4)
+        x = self.root.winfo_rootx() + (self._s(8) if side == "away" else self._s(122))
+        y = self.root.winfo_rooty() + self.h - self._s(3)
         menu.tk_popup(x, y)
 
     def _select_player(self, game_id: str, abbr: str, player_id: str):
@@ -790,7 +790,21 @@ class NBADesktopPet:
         self.root.destroy()
 
 
+def _acquire_single_instance_mutex():
+    """Windows 单实例互斥锁，避免重复双击启动多个重叠窗口。"""
+    try:
+        mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\NBADesktopPet_SingleInstance")
+        if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            return None
+        return mutex
+    except Exception:
+        return True
+
+
 def main():
+    mutex = _acquire_single_instance_mutex()
+    if mutex is None:
+        return
     root = tk.Tk()
     NBADesktopPet(root)
     root.mainloop()
