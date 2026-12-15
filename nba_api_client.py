@@ -126,10 +126,14 @@ class TencentClient:
             if not left_name or not right_name:
                 continue
 
-            live_period = str(m.get("livePeriod", "0"))
-            if live_period == "1":
+            # matchPeriod 代表比赛本身状态（0未开赛/1进行中/2已结束）；
+            # livePeriod 代表腾讯视频直播间状态（赛后演播室未关播时仍会是 1），必须以 matchPeriod 为准
+            match_period = str(m.get("matchPeriod", "")).strip()
+            live_period = str(m.get("livePeriod", "0")).strip()
+            period_code = match_period if match_period in ("0", "1", "2") else live_period
+            if period_code == "1":
                 state = "in"
-            elif live_period == "2":
+            elif period_code == "2":
                 state = "post"
             else:
                 state = "pre"
