@@ -1,7 +1,7 @@
 """NBA 实时比分与球员得分数据客户端（仅依赖标准库）
 
 双数据源架构（适合开源给国内外用户开箱即用）：
-1. 主数据源：腾讯体育（matchweb.sports.qq.com）— 国内免代理直连，自带官方全员中文名
+1. 主数据源：腾讯体育（matchweb.sports.qq.com）— 国内免代理直连，自带官方全员中文名与队徽
 2. 备用数据源：ESPN（site.api.espn.com）— 腾讯不可用时自动降级，海外用户同样可用
 """
 
@@ -38,6 +38,7 @@ class TeamInfo:
     abbr: str
     name_cn: str
     score: int
+    logo_url: str = ""
     players: List[PlayerStat] = field(default_factory=list)
 
 
@@ -45,7 +46,10 @@ class TeamInfo:
 class GameInfo:
     game_id: str
     state: str  # "in" | "pre" | "post"
-    status_text: str
+    status_text: str  # 单行简短状态（用于下拉菜单）
+    status_line1: str  # 卡片中间第一行（如 "第4节" / "中场" / "已结束"）
+    status_line2: str  # 卡片中间第二行（如 "08:23" / "11:00" / ""）
+    match_desc: str  # 赛事标题（如 "NBA 常规赛"）
     away: TeamInfo
     home: TeamInfo
     source: str = "tencent"  # "tencent" | "espn"
@@ -93,7 +97,7 @@ class _KeepAliveHTTPS:
 
 
 class TencentClient:
-    """腾讯体育 NBA 实时接口（国内直连，全员官方中文名）。"""
+    """腾讯体育 NBA 实时接口（国内直连，全员官方中文名与队徽）。"""
 
     HOST = "matchweb.sports.qq.com"
 
@@ -115,7 +119,6 @@ class TencentClient:
 
         for m in matches:
             mid = str(m.get("mid", ""))
-            # 只保留 NBA 正式比赛（100000:开头），过滤掉节目和精彩回顾（100002:）
             if not mid.startswith("100000:"):
                 continue
             left_name = str(m.get("leftName", "")).strip()
@@ -133,23 +136,22 @@ class TencentClient:
 
             quarter = str(m.get("quarter", "")).strip()
             q_time = str(m.get("quarterTime", "")).strip()
+            match_desc = str(m.get("matchDesc", "NBA 常规赛")).strip() or "NBA 常规赛"
+            if match_desc.startswith("NBA") and len(match_desc) > 3 and match_desc[3] != " ":
+                match_desc = "NBA " + match_desc[3:]
+
             if state == "post":
+                line1, line2 = "已结束", ""
                 status_text = "已结束"
             elif state == "pre":
                 start_t = str(m.get("startTime", "")).strip()
-                # 例如 "2026-12-15 11:00:00" -> "11:00"
                 hm = start_t.split(" ")[1][:5] if " " in start_t else ""
+                line1, line2 = "未开赛", hm
                 status_text = f"{hm} 未开赛" if hm else "未开赛"
             else:
-                # 简短显示：第3节 03:26 -> Q3 03:26
-                q_short = (
-                    quarter.replace("第1节", "Q1")
-                    .replace("第2节", "Q2")
-                    .replace("第3节", "Q3")
-                    .replace("第4节", "Q4")
-                    .replace("加时", "OT")
-                )
-                status_text = f"{q_short} {q_time}".strip() if (q_short or q_time) else "进行中"
+                line1 = quarter or "进行中"
+                line2 = q_time
+                status_text = f"{line1} {line2}".strip()
 
             def _to_int(v) -> int:
                 try:
@@ -157,22 +159,26 @@ class TencentClient:
                 except (ValueError, TypeError):
                     return 0
 
-            # 腾讯接口 left 为客队、right 为主队
             away = TeamInfo(
                 abbr="left",
                 name_cn=left_name,
                 score=_to_int(m.get("leftGoal", 0)),
+                logo_url=str(m.get("leftBadge", "")).strip(),
             )
             home = TeamInfo(
                 abbr="right",
                 name_cn=right_name,
                 score=_to_int(m.get("rightGoal", 0)),
+                logo_url=str(m.get("rightBadge", "")).strip(),
             )
             games.append(
                 GameInfo(
                     game_id=mid,
                     state=state,
                     status_text=status_text,
+                    status_line1=line1,
+                    status_line2=line2,
+                    match_desc=match_desc,
                     away=away,
                     home=home,
                     source="tencent",
@@ -197,7 +203,6 @@ class TencentClient:
                     continue
                 pid = str(item.get("playerId", "")).strip()
                 row = item.get("row", [])
-                # row 格式: [号码, 中文名, 上场时间, 得分, 篮板, 助攻, ...]
                 if not pid or len(row) < 4:
                     continue
                 cn_name = str(row[1]).strip()
@@ -240,30 +245,30 @@ class ESPNClient:
         self._http.close()
 
     @staticmethod
-    def _format_status(state: str, short_detail: str) -> str:
+    def _format_status(state: str, short_detail: str):
         if state == "post":
-            return "已结束"
+            return "已结束", "已结束", ""
         if state == "pre":
-            return "未开赛"
+            return "未开赛", "未开赛", ""
         text = short_detail.strip()
         lower = text.lower()
         if "halftime" in lower:
-            return "中场"
-        if "end of" in lower:
-            return text.replace("End of ", "节末 ")
+            return "中场", "中场", ""
         if " - " in text:
             clock, period = text.split(" - ", 1)
             period_map = {
-                "1st": "Q1",
-                "2nd": "Q2",
-                "3rd": "Q3",
-                "4th": "Q4",
-                "OT": "OT",
-                "2OT": "2OT",
-                "3OT": "3OT",
+                "1st": "第1节",
+                "2nd": "第2节",
+                "3rd": "第3节",
+                "4th": "第4节",
+                "OT": "加时",
+                "2OT": "双加时",
+                "3OT": "三加时",
             }
-            return f"{period_map.get(period.strip(), period.strip())} {clock.strip()}"
-        return text or "进行中"
+            p_cn = period_map.get(period.strip(), period.strip())
+            c_str = clock.strip()
+            return f"{p_cn} {c_str}", p_cn, c_str
+        return text or "进行中", text or "进行中", ""
 
     def fetch_scoreboard(self) -> List[GameInfo]:
         data = self._http.get_json(self.SCOREBOARD_PATH)
@@ -277,7 +282,7 @@ class ESPNClient:
             comp = comps[0]
             st_type = event.get("status", {}).get("type", {})
             state = st_type.get("state", "pre")
-            status_text = self._format_status(state, st_type.get("shortDetail", ""))
+            status_text, line1, line2 = self._format_status(state, st_type.get("shortDetail", ""))
 
             away_info: Optional[TeamInfo] = None
             home_info: Optional[TeamInfo] = None
@@ -292,6 +297,7 @@ class ESPNClient:
                     abbr=abbr,
                     name_cn=get_team_cn(abbr, team.get("shortDisplayName", abbr)),
                     score=score,
+                    logo_url=str(team.get("logo", "")).strip(),
                 )
                 if c.get("homeAway") == "away":
                     away_info = t_info
@@ -304,6 +310,9 @@ class ESPNClient:
                         game_id=game_id,
                         state=state,
                         status_text=status_text,
+                        status_line1=line1,
+                        status_line2=line2,
+                        match_desc="NBA 常规赛",
                         away=away_info,
                         home=home_info,
                         source="espn",
