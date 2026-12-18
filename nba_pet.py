@@ -37,6 +37,7 @@ TEXT_SUB = "#98A0B2"
 TEXT_MUTED = "#6D7486"
 TEXT_CLOSE_HOVER = "#F87171"
 TEXT_LIVE_DOT = "#4ADE80"
+OFF_COURT_DOT = "#7A8296"
 
 FONT_CN = "Microsoft YaHei UI"
 FONT_NUM = "Segoe UI"
@@ -290,7 +291,7 @@ class NBADesktopPet:
             tags="drag",
         )
 
-        # 4) 底部分割线 + 对称球员得分下拉条（左：巴恩斯 26分 ▾  |  右：▾ 21分 米勒）
+        # 4) 底部分割线 + 对称球员得分下拉条（左：● 巴恩斯 26分 ▾  |  右：▾ 21分 ● 米勒）
         c.create_line(
             self._s(14),
             self._s(84),
@@ -306,6 +307,9 @@ class NBADesktopPet:
         )
         self.away_pill_bg = c.create_polygon(
             away_pill_pts, fill=BG_CARD, outline="", tags="btn_away_player"
+        )
+        self.away_dot_id = c.create_oval(
+            0, 0, 0, 0, fill="", outline="", state="hidden", tags="btn_away_player"
         )
         self.away_player_id = c.create_text(
             self._s(16),
@@ -323,10 +327,22 @@ class NBADesktopPet:
         self.home_pill_bg = c.create_polygon(
             home_pill_pts, fill=BG_CARD, outline="", tags="btn_home_player"
         )
-        self.home_player_id = c.create_text(
+        self.home_player_pts_id = c.create_text(
             self._s(240),
             self._s(98),
             text="▾ --",
+            anchor="e",
+            fill=TEXT_PRIMARY,
+            font=(FONT_CN, 8),
+            tags="btn_home_player",
+        )
+        self.home_dot_id = c.create_oval(
+            0, 0, 0, 0, fill="", outline="", state="hidden", tags="btn_home_player"
+        )
+        self.home_player_name_id = c.create_text(
+            self._s(240),
+            self._s(98),
+            text="",
             anchor="e",
             fill=TEXT_PRIMARY,
             font=(FONT_CN, 8),
@@ -488,8 +504,13 @@ class NBADesktopPet:
             self._set_text(self.home_score_id, "-")
             self._set_text(self.clock_l1_id, "暂无比赛", TEXT_SUB)
             self._set_text(self.clock_l2_id, "")
+            self.canvas.itemconfig(self.away_dot_id, state="hidden")
+            self.canvas.coords(self.away_player_id, self._s(16), self._s(98))
             self._set_text(self.away_player_id, "-- ▾", TEXT_MUTED)
-            self._set_text(self.home_player_id, "▾ --", TEXT_MUTED)
+            self.canvas.itemconfig(self.home_dot_id, state="hidden")
+            self._set_text(self.home_player_name_id, "")
+            self.canvas.coords(self.home_player_pts_id, self._s(240), self._s(98))
+            self._set_text(self.home_player_pts_id, "▾ --", TEXT_MUTED)
             return
 
         if selected_game:
@@ -623,26 +644,85 @@ class NBADesktopPet:
                     return p
         return players[0]
 
+    def _style_court_dot(self, dot_id: int, visible: bool, on_court: bool):
+        c = self.canvas
+        if not visible:
+            if c.itemcget(dot_id, "state") != "hidden":
+                c.itemconfig(dot_id, state="hidden")
+            return
+        if on_court:
+            c.itemconfig(dot_id, state="normal", fill=TEXT_LIVE_DOT, outline="", width=0)
+        else:
+            stroke = max(1, int(round(self.scale)))
+            c.itemconfig(dot_id, state="normal", fill="", outline=OFF_COURT_DOT, width=stroke)
+
     def _render_player_label(self, side: str, game: GameInfo):
-        item_id = self.away_player_id if side == "away" else self.home_player_id
+        c = self.canvas
+        row_y = self._s(98)
+        dot_d = self._s(5)
+
         if game.state == "pre":
-            txt = "未开赛 ▾" if side == "away" else "▾ 未开赛"
-            self._set_text(item_id, txt, TEXT_MUTED)
+            if side == "away":
+                self._style_court_dot(self.away_dot_id, False, False)
+                c.coords(self.away_player_id, self._s(16), row_y)
+                self._set_text(self.away_player_id, "未开赛 ▾", TEXT_MUTED)
+            else:
+                self._style_court_dot(self.home_dot_id, False, False)
+                self._set_text(self.home_player_name_id, "")
+                c.coords(self.home_player_pts_id, self._s(240), row_y)
+                self._set_text(self.home_player_pts_id, "▾ 未开赛", TEXT_MUTED)
             return
 
         player = self._get_active_player(game, side)
         if not player:
-            txt = "加载中 ▾" if side == "away" else "▾ 加载中"
-            self._set_text(item_id, txt, TEXT_MUTED)
+            if side == "away":
+                self._style_court_dot(self.away_dot_id, False, False)
+                c.coords(self.away_player_id, self._s(16), row_y)
+                self._set_text(self.away_player_id, "加载中 ▾", TEXT_MUTED)
+            else:
+                self._style_court_dot(self.home_dot_id, False, False)
+                self._set_text(self.home_player_name_id, "")
+                c.coords(self.home_player_pts_id, self._s(240), row_y)
+                self._set_text(self.home_player_pts_id, "▾ 加载中", TEXT_MUTED)
             return
 
         name = player.name
-        if len(name) > 6:
-            name = name[:5] + "…"
+        if len(name) > 5:
+            name = name[:4] + "…"
+
+        show_dot = game.state == "in"
+        dot_y1 = row_y - dot_d / 2.0
+        dot_y2 = dot_y1 + dot_d
+
         if side == "away":
-            self._set_text(item_id, f"{name} {player.points}分 ▾", TEXT_PRIMARY)
+            if show_dot:
+                dot_x1 = self._s(15)
+                dot_x2 = dot_x1 + dot_d
+                c.coords(self.away_dot_id, dot_x1, dot_y1, dot_x2, dot_y2)
+                self._style_court_dot(self.away_dot_id, True, player.on_court)
+                c.coords(self.away_player_id, dot_x2 + self._s(4), row_y)
+            else:
+                self._style_court_dot(self.away_dot_id, False, False)
+                c.coords(self.away_player_id, self._s(16), row_y)
+            self._set_text(self.away_player_id, f"{name} {player.points}分 ▾", TEXT_PRIMARY)
         else:
-            self._set_text(item_id, f"▾ {player.points}分 {name}", TEXT_PRIMARY)
+            c.coords(self.home_player_name_id, self._s(240), row_y)
+            self._set_text(self.home_player_name_id, name, TEXT_PRIMARY)
+            bbox = c.bbox(self.home_player_name_id)
+            name_left = bbox[0] if bbox else self._s(216)
+
+            if show_dot:
+                dot_x2 = name_left - self._s(3)
+                dot_x1 = dot_x2 - dot_d
+                c.coords(self.home_dot_id, dot_x1, dot_y1, dot_x2, dot_y2)
+                self._style_court_dot(self.home_dot_id, True, player.on_court)
+                pts_right = dot_x1 - self._s(4)
+            else:
+                self._style_court_dot(self.home_dot_id, False, False)
+                pts_right = name_left - self._s(4)
+
+            c.coords(self.home_player_pts_id, pts_right, row_y)
+            self._set_text(self.home_player_pts_id, f"▾ {player.points}分", TEXT_PRIMARY)
 
     # -------------------- 切换比赛 & 切换球员 --------------------
     def _switch_game(self, delta: int):
@@ -720,10 +800,11 @@ class NBADesktopPet:
         self._active_menu = menu
         for p in players:
             prefix = "✓ " if p.player_id == active_id else "   "
+            court_mark = ("● " if p.on_court else "○ ") if game.state == "in" else ""
             if p.dnp:
-                label = f"{prefix}{p.name}（未出场）"
+                label = f"{prefix}{court_mark}{p.name}（未出场）"
             else:
-                label = f"{prefix}{p.name}  {p.points}分"
+                label = f"{prefix}{court_mark}{p.name}  {p.points}分"
             menu.add_command(
                 label=label,
                 command=lambda gid=game.game_id, a=abbr, pid=p.player_id: self._select_player(

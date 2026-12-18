@@ -31,6 +31,7 @@ class PlayerStat:
     display_name: str
     points: int
     dnp: bool = False
+    on_court: bool = False
 
 
 @dataclass
@@ -213,7 +214,8 @@ class TencentClient:
                 if not cn_name or cn_name == "统计":
                     continue
                 mins = str(row[2]).strip()
-                dnp = mins in ("", "-", "0", "0'0", "0'00")
+                on_court = str(item.get("onCrt", "0")).strip() == "1"
+                dnp = (not on_court) and (mins in ("", "-", "0", "0'0", "0'00"))
                 try:
                     pts = int(row[3])
                 except (ValueError, TypeError):
@@ -226,6 +228,7 @@ class TencentClient:
                         display_name=en_name,
                         points=pts,
                         dnp=dnp,
+                        on_court=on_court,
                     )
                 )
 
@@ -346,7 +349,8 @@ class ESPNClient:
                     pid = str(ath.get("id", ""))
                     disp = ath.get("displayName", "")
                     short = ath.get("shortName", "")
-                    dnp = bool(item.get("didNotPlay", False))
+                    on_court = bool(item.get("active", False))
+                    dnp = (not on_court) and bool(item.get("didNotPlay", False))
                     stats = item.get("stats", [])
                     pts = 0
                     if not dnp and len(stats) > pts_idx:
@@ -362,6 +366,7 @@ class ESPNClient:
                                 display_name=disp,
                                 points=pts,
                                 dnp=dnp,
+                                on_court=on_court,
                             )
                         )
             players.sort(key=lambda p: (p.dnp, -p.points, p.name))
