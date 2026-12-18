@@ -65,6 +65,7 @@ def _rounded_rect_points(x1: float, y1: float, x2: float, y2: float, r: float, s
 class NBADesktopPet:
     def __init__(self, root: tk.Tk):
         self.root = root
+        self.root.title("NBA_Desktop_Pet")
         self.root.overrideredirect(True)
         self.root.configure(bg=CHROMA_KEY)
         self.root.attributes("-transparentcolor", CHROMA_KEY)
@@ -882,9 +883,23 @@ def _acquire_single_instance_mutex():
         return True
 
 
+def _bring_existing_to_front():
+    """若已有实例运行，将其窗口置前显示，避免双击时无任何反应。"""
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, "NBA_Desktop_Pet")
+        if hwnd:
+            user32.ShowWindow(hwnd, 5)  # SW_SHOW
+            user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002)  # HWND_TOPMOST | NOSIZE | NOMOVE
+            user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+
 def main():
     mutex = _acquire_single_instance_mutex()
     if mutex is None:
+        _bring_existing_to_front()
         return
     root = tk.Tk()
     NBADesktopPet(root)
